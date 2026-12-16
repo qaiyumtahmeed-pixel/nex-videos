@@ -24,7 +24,9 @@ API = "https://graph.instagram.com/v21.0"
 KEYWORD = re.compile(r"\bplan\b", re.I)
 WINDOW = timedelta(days=7)          # Instagram's private-reply limit
 MAX_PER_RUN = 60
-LINK = "https://trynex.app?utm_source=instagram&utm_medium=social&utm_campaign=comment-dm&utm_content=dm-{m}"
+# Short form (owner 12-16 "make the tracking link smaller"): the site stores each utm_* key on its own; we count by
+# utm_source + utm_content. Check the first real click records utm_content before trusting it.
+LINK = "trynex.app/?utm_source=instagram&utm_content=dm-{m}"
 
 # Per-reel DM (owner 12-16: "make it like a more extensive exercise plan like a real coach would"): a 4-week plan that
 # builds week by week. Matched by media id, else by a phrase in the reel's caption; anything else gets DEFAULT.
