@@ -1,0 +1,26 @@
+# Comment PLAN -> one private DM with the routine + tracked link (Nex owner decision 0hc).
+# Needs the repo secret IG_TOKEN (Instagram API with Instagram Login token for try_nex.app).
+name: comment-dm
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: comment-dm
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: Send DMs for new PLAN comments
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        run: |
+          if [ -z "$IG_TOKEN" ]; then echo "IG_TOKEN secret not set yet; nothing to do"; exit 0; fi
+          python3 tools/comment_dm.py --live
