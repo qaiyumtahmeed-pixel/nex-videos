@@ -26,16 +26,59 @@ WINDOW = timedelta(days=7)          # Instagram's private-reply limit
 MAX_PER_RUN = 60
 LINK = "https://trynex.app?utm_source=instagram&utm_medium=social&utm_campaign=comment-dm&utm_content=dm-{m}"
 
-# Per-reel DM text (media id -> text). Anything else gets DEFAULT. Keep in sync with content/dm/comment-plan.md.
-TEXT = {
-    "18082001324584504": (  # tech-neck (3 moves), IG Dg-29eWvNyM
-        "Here's your 5-minute tech-neck routine 👇\n\n1. Chin tucks x15\n2. Doorway stretch, 1 min\n3. Wall angels x10\n\n"
-        "Every day for a month. Don't break the streak.\n\n"
-        "Want it built into a plan made for you, with a video for every move and your streak tracked? "
-        "That's Nex, your AI personal trainer:\n{link}"),
-}
+# Per-reel DM (owner 12-16: "make it like a more extensive exercise plan like a real coach would"): a 4-week plan that
+# builds week by week. Matched by media id, else by a phrase in the reel's caption; anything else gets DEFAULT.
+# Instagram DMs cap at 1,000 characters, so every plan stays under it. Keep in sync with content/dm/comment-plan.md.
+OUTRO = ("\n\nWant it adjusted to you, with a video for every move and your streak tracked? "
+         "That's Nex, your AI personal trainer 👇\n{link}")
+PLANS = [  # (media id or None, caption phrase, utm name, plan)
+    ("18082001324584504", "Chin tucks", "techneck",
+     "Your 4-week tech-neck plan 👇\nDaily, 5-8 min. Stop if anything hurts sharply.\n\n"
+     "WEEK 1: loosen up\n• Chin tucks 2x10 (hold 3s)\n• Doorway stretch 2x30s\n• Wall angels 2x8, slow\n\n"
+     "WEEK 2: hold longer\n• Chin tucks 2x12 (hold 5s)\n• Doorway stretch 2x45s\n• Wall angels 2x10\n\n"
+     "WEEK 3: build strength\n• Chin tucks 3x12 (hold 5s)\n• Doorway stretch 3x45s, arms a bit higher\n• Wall angels 3x10\n"
+     "• NEW: Y raises lying face down 2x10\n\n"
+     "WEEK 4: make it stick\n• Chin tucks 3x15\n• Doorway stretch 3x60s\n• Wall angels 3x12\n• Y raises 3x12\n\n"
+     "At your desk: screen at eye level, 5 chin tucks every hour."),
+    (None, "Kneeling lunge stretch", "hips",
+     "Your 4-week tight-hips plan 👇\nDaily, 6-10 min. Stop if anything hurts sharply.\n\n"
+     "WEEK 1: loosen up\n• Kneeling lunge stretch 2x30s/side\n• Glute bridges 2x12\n• Slow squats 2x8 (to a chair is fine)\n\n"
+     "WEEK 2: squeeze and hold\n• Lunge stretch 2x45s/side, squeeze the back glute\n• Glute bridges 3x12, hold 2s at the top\n"
+     "• Slow squats 2x10\n\n"
+     "WEEK 3: one leg at a time\n• Lunge stretch 3x45s/side, reach the same-side arm up\n• Single-leg bridges 2x8/side\n"
+     "• Squats 3x10, 3s down\n\n"
+     "WEEK 4: make it stick\n• Lunge stretch 3x60s/side\n• Single-leg bridges 3x10/side\n• Squats 3x12, pause 2s at the bottom\n\n"
+     "At your desk: stand up and walk for a minute every 30-45 min."),
+    (None, "Child's pose", "back",
+     "Your 4-week lower-back plan 👇\nDaily, 6-10 min. If pain is sharp, runs down a leg or comes with numbness, see a doctor first.\n\n"
+     "WEEK 1: get moving\n• Child's pose 2x30s\n• Cat-cows 2x8, slow\n• Bird dogs 2x6/side (hold 2s)\n\n"
+     "WEEK 2: hold longer\n• Child's pose 2x45s, walk hands side to side\n• Cat-cows 2x10\n• Bird dogs 2x8/side (hold 3s)\n\n"
+     "WEEK 3: build support\n• Child's pose 3x45s\n• Cat-cows 3x10\n• Bird dogs 3x8/side (hold 5s)\n• NEW: Glute bridges 2x12\n\n"
+     "WEEK 4: make it stick\n• Child's pose 3x60s\n• Cat-cows 3x12\n• Bird dogs 3x10/side (hold 5s)\n• Glute bridges 3x15\n\n"
+     "At your desk: feet flat, back against the chair, stand up every 30-45 min."),
+    (None, "Puppy pose", "hunch",
+     "Your 4-week rounded-back plan 👇\nDaily, 6-10 min. Stop if anything hurts sharply.\n\n"
+     "WEEK 1: open up\n• Puppy pose 2x30s\n• Y raises lying face down 2x8, thumbs up\n• Open books 2x6/side\n\n"
+     "WEEK 2: hold longer\n• Puppy pose 2x45s\n• Y raises 2x10, hold 2s at the top\n• Open books 2x8/side\n\n"
+     "WEEK 3: build strength\n• Puppy pose 3x45s\n• Y raises 3x10, hold 3s\n• Open books 3x8/side\n• NEW: Chin tucks 2x10\n\n"
+     "WEEK 4: make it stick\n• Puppy pose 3x60s\n• Y raises 3x12, hold 3s\n• Open books 3x10/side\n• Chin tucks 3x12\n\n"
+     "At your desk: screen at eye level, elbows close to your sides."),
+]
+TEXT = {}
 DEFAULT = ("Here you go 👇 Nex is your AI personal trainer: it builds your plan around you, with a video for every "
            "move, and tracks your streak.\n{link}")
+
+
+def dm_text(m):
+    """The DM for a reel: its own text (comment_dm_text.json, by media id), else its 4-week plan, else DEFAULT."""
+    if m["id"] in TEXT:
+        return TEXT[m["id"]].format(link=LINK.format(m=m["id"][-6:]))
+    for mid, phrase, utm, plan in PLANS:
+        if m["id"] == mid or phrase.lower() in (m.get("caption") or "").lower():
+            return (plan + OUTRO).format(link=LINK.format(m=utm))
+    return DEFAULT.format(link=LINK.format(m=m["id"][-6:]))
+
+
 PUBLIC = ["Sent! Check your DMs 📩", "Just sent it 👊", "In your DMs now 🙌"]
 # Extra per-reel text can live in a JSON file next to this script: {"<media_id>": "text with {link}"}.
 _extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), "comment_dm_text.json")
@@ -88,7 +131,7 @@ def main():
     me = call("GET", "me", {"fields": "user_id,username"})
     my_id = str(me.get("user_id") or me.get("id"))
     now = datetime.now(timezone.utc)
-    media = [m for m in pages("me/media", {"fields": "id,timestamp,media_product_type", "limit": 50})
+    media = [m for m in pages("me/media", {"fields": "id,timestamp,media_product_type,caption", "limit": 50})
              if now - ts(m["timestamp"]) < timedelta(days=60)]
     sent = skipped = failed = 0
     for m in media:
@@ -103,7 +146,7 @@ def main():
             reps = call("GET", f"{c['id']}/replies", {"fields": "from"}).get("data", [])
             if any(str((r.get("from") or {}).get("id")) == my_id for r in reps):
                 continue  # already handled
-            text = TEXT.get(m["id"], DEFAULT).format(link=LINK.format(m=m["id"][-6:]))
+            text = dm_text(m)
             if a.dry_run:
                 print(f"would DM comment {c['id']} on media {m['id']} ({len(text)} chars)")
                 sent += 1
